@@ -34,6 +34,6 @@ Use regular files without symlinks. Keep instructions in `AGENTS.md` and omit ru
 
 ## Review process
 
-Describe the reusable method in your own words or include material you have permission to share. Keep credentials, account details, private work history, internal instructions and identifying metadata out of files, commit messages and PR text.
+Contribute only material you have the right to share under the catalog’s [MIT License](LICENSE). Keep credentials, account details, private work history, internal instructions and identifying metadata out of files, commit messages and PR text.
 
 In the PR, explain who the agent helps and provide the example input, expected outcome and test results. Reviewers inspect the files, try the example in isolation and check portability and privacy. Address review findings and pass required checks before merge.
