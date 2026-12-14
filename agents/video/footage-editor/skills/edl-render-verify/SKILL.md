@@ -13,7 +13,7 @@ description: Cut talking-head footage from an explicit edit decision list, keep 
 | Python | scripts | 3.12 and 3.14 | `render_edl.py` uses only the standard library; `verify_render.py` needs numpy (tested 2.5.4) |
 | Local speech recognizer with word timestamps | transcript and re-transcription of the render | mlx-whisper 0.4.3 with whisper-large-v3-turbo (Apple silicon) | Any Whisper-family recognizer that outputs word timestamps, e.g. faster-whisper or whisper.cpp (untested here) |
 | Voice activity detector | speech-activity check | Silero VAD v6 (ONNX) on onnxruntime 1.30.0 | Any frame-level VAD that outputs probabilities |
-| Text-to-speech (fixture only) | build the synthetic clip | macOS `say` | Linux `espeak-ng` (untested here) |
+| Text-to-speech (fixture only) | build the synthetic clip | macOS `say` | `espeak-ng` when `say` is unavailable or fails |
 
 These are the versions this method was verified with, not proven minimums.
 
@@ -88,7 +88,9 @@ scripts=skills/edl-render-verify/scripts
 "$scripts/build_fixture.sh" "$trial/source"
 ```
 
-It speaks the line *"So, um, the the export, I mean, the export is not slow. Uh, it finishes in, in ten seconds."* over a test pattern with a source-time counter in hundredths of a second (it draws no decimal point, so 566 means 5.66 s), with 0.5 s of silence before and after. It uses `say` on macOS and `espeak-ng` on Linux, so timings differ between machines. Write the EDL from your own transcript of your own clip.
+It speaks the line *"So, um, the the export, I mean, the export is not slow. Uh, it finishes in, in ten seconds."* over a test pattern with a source-time counter in hundredths of a second (it draws no decimal point, so 566 means 5.66 s), with 0.5 s of silence before and after. The script tries `say` first, then `espeak-ng` if `say` is missing, fails or produces no usable duration. It checks the first audio stream with ffprobe and Python 3 and reports the selected engine. If neither engine produces a positive finite duration, it stops before encoding.
+
+Timings vary by voice. Write the EDL from the clip you actually generated. The reference cuts and frame counters below apply only to the reference run. A valid duration alone cannot confirm speech. Check the transcript, speech activity and silent control separately.
 
 Set the source path to `$trial/source/fixture.mp4` and the output to a fresh MP4 path, expanding the directory name in the JSON. Save the complete decisions in `$trial/edit.json`, then run both commands.
 
