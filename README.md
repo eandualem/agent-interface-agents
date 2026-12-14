@@ -1,6 +1,6 @@
-# Agent Interface Agents
+# Agent Interface Catalog
 
-A catalog of portable agent definitions, organized by area. Each definition brings together an instruction manual, a runtime configuration and any skills and policies it uses.
+The [Agent Interface Catalog](https://github.com/eandualem/agent-interface-catalog) organizes portable agent definitions by area. Each definition brings together an instruction manual, a runtime configuration and any skills and policies it uses.
 
 To contribute an agent, open a pull request against `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the folder layout and review process.
 

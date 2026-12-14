@@ -1,4 +1,4 @@
-# Catalog contributions
+# Agent Interface Catalog contributions
 
 Target `main` with one portable agent definition per pull request. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for the package layout, isolation requirements and example trial.
 
