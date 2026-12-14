@@ -1,0 +1,10 @@
+{
+  "name": "footage-editor",
+  "description": "Turns raw talking-head footage into a tight, captioned review cut from source-linked edit decisions, and revises it from timestamped feedback.",
+  "runtime": "claude",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "tags": ["video", "editing", "captions", "transcription", "ffmpeg"],
+  "skills": ["edl-render-verify"],
+  "policies": ["policies/source-integrity.md"]
+}
