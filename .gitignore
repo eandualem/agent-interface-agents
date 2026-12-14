@@ -1,4 +1,4 @@
-.backbone/
+.agent-interface/
 .env
 .env.*
 .DS_Store
