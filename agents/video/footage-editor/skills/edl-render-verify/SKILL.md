@@ -19,7 +19,7 @@ These are the versions this method was verified with, not proven minimums.
 
 ## Decision list schema
 
-The helper scripts take one constant-frame-rate video with audio and video aligned at time zero. For multiple sources, variable frame timing or offset streams, prepare an aligned working copy and check sync before marking cuts. Preserve the source files and record how the working copy maps back to them.
+The helper scripts take one constant-frame-rate video with audio and video aligned at time zero. They require known stream start times and matching positive `r_frame_rate` and `avg_frame_rate` values. Matching rates alone cannot establish constant frame timing. Check the frame timestamps if the source timing is uncertain. For multiple sources, variable frame timing or offset streams, prepare an aligned working copy and check sync before marking cuts. Preserve the source files and record how the working copy maps back to them.
 
 This partial example shows the fields. Complete the transcript and account for the entire source before rendering.
 
@@ -36,7 +36,7 @@ This partial example shows the fields. Complete the transcript and account for t
 - Times are seconds on the source clock.
 - `keeps` and `cuts` together must cover the source from 0 to its duration, with no gaps or overlaps. That way every second has a decision.
 - Every cut has a `reason`: `filler`, `false_start`, `repeat`, `unfinished`, `tangent` or `silence`. Its `text` records what was removed.
-- `words` is the corrected transcript (fix names and misheard words here), still on the source clock. Captions come from these words, not from the recognizer's raw segments.
+- `words` is the corrected transcript (fix names and misheard words here), still on the source clock. Word ranges may touch but must never overlap. If the renderer flags an overlap, check the audio and correct the timestamps before grouping words into cues. Captions come from these words, not from the recognizer's raw segments.
 - Revisions are new EDL files with a new `output`. Never edit an EDL that already produced a delivered render.
 
 ## Placing boundaries
@@ -52,6 +52,8 @@ This partial example shows the fields. Complete the transcript and account for t
 ```json
 {"time_map": [{"source_start": 3.3667, "source_end": 5.0667, "output_start": 0.0, "output_end": 1.7}]}
 ```
+
+The map records a SHA-256 digest of the parsed EDL, including cut reasons and words. Keep a separate hash of the source media. The verifier probes the source again, rebuilds the expected map and captions, and rejects a missing or stale digest or mismatched fields. After any decision changes, render to a fresh output before verifying.
 
 - Source to output: find the keep that contains the time and add `output_start - source_start`. A time inside a cut has no output position.
 - Output to source (for feedback): find the range that contains the output time and add `source_start - output_start`.
@@ -71,7 +73,7 @@ This partial example shows the fields. Complete the transcript and account for t
 1. **Full decode**: `ffmpeg -xerror -i out.mp4 -f null -` exits cleanly and prints no errors.
 2. **Durations**: video and audio stream durations each fall within 50 ms of the time map's total.
 3. **Captions**: check that the SRT has at least one cue, matches the mapped text and millisecond timestamps, stays in bounds and has no overlaps.
-4. **Edge levels**: each keep edge is at least 30 dB below the source's speech level (90th percentile of 20 ms windows). A loud edge needs a closer look, not automatic failure: a tight junction between two words can be correct and still loud.
+4. **Edge levels**: each keep edge is at least 30 dB below the source's speech level (90th percentile of 20 ms windows). A loud edge needs a closer look, not automatic failure: a tight junction between two words can be correct and still loud. If the last keep ends up to 50 ms past the decoded audio, the verifier measures at the audio end and flags it for review. Check the reported measurement time against the requested edge. A longer gap or a keep with no audio fails verification.
 5. **Loudness**: the script reports integrated LUFS from `ebur128` when available. Compare the measurement with your delivery target yourself. If unavailable, disclose that even if the command succeeds.
 6. **Cut frames**: open the before and after images for every join and confirm the picture is what you expect. `before` is the last kept frame before the join and `after` is the first kept frame after it. In the fixture, the counter shows source time in hundredths of a second, without a decimal point (566 means 5.66 s).
 7. **Speech activity with a silent control** (run separately with your VAD): for the reference detector, resample the render to 16 kHz mono and run it in 32 ms frames, counting a frame as speech at probability 0.5 or higher. Every caption cue should contain speech frames. If a cue has no detected speech, listen and check timing, clipped words and possible detector misses. Reset detector state before the silence control. Then run the same detector on 2 s of digital silence; its highest probability must stay below 0.5. If it does not, the detector or threshold is unreliable and the first result means nothing. Do not use the recognizer for this check: it can produce text from silence.

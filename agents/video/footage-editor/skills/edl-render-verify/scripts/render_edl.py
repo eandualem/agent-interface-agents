@@ -1,5 +1,5 @@
 """python3 render_edl.py EDL.json — one aligned constant-frame-rate A/V source."""
-import json, math, subprocess, sys
+import hashlib, json, math, subprocess, sys
 from fractions import Fraction
 from pathlib import Path
 
@@ -13,15 +13,24 @@ def fresh(*paths):
 def probe(src):
     data = json.loads(subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries",
-        "stream=codec_type,avg_frame_rate,sample_rate:format=duration", "-of", "json", src]))
+        "stream=codec_type,avg_frame_rate,r_frame_rate,start_time,sample_rate:format=duration",
+        "-of", "json", src]))
     streams = {}
     for stream in data["streams"]:
         streams.setdefault(stream["codec_type"], stream)
-    fps = Fraction(streams["video"]["avg_frame_rate"])
-    sr = int(streams["audio"]["sample_rate"])
-    duration = float(data["format"]["duration"])
-    if fps <= 0 or sr <= 0 or not math.isfinite(duration) or duration <= 0:
+    try:
+        video, audio = streams["video"], streams["audio"]
+        fps = Fraction(video["avg_frame_rate"])
+        nominal = Fraction(video["r_frame_rate"])
+        starts = [float(s["start_time"]) for s in (video, audio)]
+        sr = int(audio["sample_rate"])
+        duration = float(data["format"]["duration"])
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+        raise ValueError("cannot verify source timing with ffprobe") from exc
+    if fps <= 0 or nominal <= 0 or sr <= 0 or not math.isfinite(duration) or duration <= 0:
         raise ValueError("invalid source timing")
+    if fps != nominal or any(t != 0 for t in starts):
+        raise ValueError("unsupported timing: prepare a constant-frame-rate copy with both streams starting at zero")
     return fps, sr, duration
 
 
@@ -50,12 +59,14 @@ def time_map(edl, fps, duration):
 
 
 def captions(words, rows):
-    cues, previous = [], 0
+    cues, previous_end = [], 0
     for w in words:
         a, b, text = w["start"], w["end"], w["text"].strip()
-        if not (previous <= a < b and math.isfinite(b) and text):
+        if not (0 <= a < b and math.isfinite(b) and text):
             raise ValueError(f"invalid word at {a}")
-        previous = a
+        if a < previous_end:
+            raise ValueError(f"correct overlapping word {text!r}: starts at {a}s before previous end {previous_end}s")
+        previous_end = b
         for r in rows:
             lo, hi = r["source_start"], r["source_end"]
             if b <= lo or a >= hi:
@@ -68,11 +79,20 @@ def captions(words, rows):
             if (c and len(c["text"]) + 1 + len(text) <= 42 and end - c["start"] <= 3
                     and not c["text"].endswith((".", "?", "!"))):
                 c["text"] += " " + text
-                c["end"] = max(c["end"], end)
+                c["end"] = end
             else:
                 cues.append(dict(start=start, end=end, text=text))
             break
     return cues
+
+
+def edit_map(edl, fps, duration):
+    rows = time_map(edl, fps, duration)
+    decisions = json.dumps(edl, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return dict(source=edl["source"], output=str(Path(edl["output"])),
+                edl_sha256=hashlib.sha256(decisions).hexdigest(),
+                expected_duration=rows[-1]["output_end"], time_map=rows,
+                captions=captions(edl["words"], rows))
 
 
 def stamp(ms):
@@ -102,9 +122,8 @@ def main():
     sub, mapping = out.with_suffix(".srt"), out.with_suffix(".map.json")
     fresh(out, sub, mapping)
     fps, sr, duration = probe(src)
-    rows = time_map(edl, fps, duration)
-    total = rows[-1]["output_end"]
-    cues = captions(edl["words"], rows)
+    plan = edit_map(edl, fps, duration)
+    rows, total, cues = plan["time_map"], plan["expected_duration"], plan["captions"]
     subtitle = srt(cues, total)
 
     n = len(rows)
@@ -126,8 +145,7 @@ def main():
     with sub.open("x", encoding="utf-8") as f:
         f.write(subtitle)
     with mapping.open("x", encoding="utf-8") as f:
-        json.dump(dict(source=edl["source"], output=str(out), expected_duration=total,
-                       time_map=rows, captions=cues, render_command=cmd), f, indent=2)
+        json.dump(dict(plan, render_command=cmd), f, indent=2)
     print(f"{out}  {total:.3f}s  {n} keeps  {len(cues)} cues")
 
 

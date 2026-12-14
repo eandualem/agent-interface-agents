@@ -2,7 +2,7 @@
 import json, math, re, subprocess, sys
 from pathlib import Path
 import numpy as np
-from render_edl import fresh, srt
+from render_edl import edit_map, fresh, probe, srt
 
 
 def run(*args):
@@ -28,6 +28,8 @@ def edges(src, rows):
     raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", src, "-map", "0:a:0",
                                    "-ac", "1", "-ar", "16000", "-f", "s16le", "-"])
     audio = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
+    if not len(audio):
+        raise ValueError("no decoded source audio")
 
     def db(samples):
         if not len(samples):
@@ -36,15 +38,24 @@ def edges(src, rows):
 
     speech = float(np.percentile([db(audio[i:i+320]) for i in range(0, len(audio), 320)], 90))
     result = []
-    for row in rows:
-        for side in ("start", "end"):
+    for index, row in enumerate(rows):
+        start = round(row["source_start"] * 16000)
+        end = round(row["source_end"] * 16000)
+        if start >= len(audio):
+            raise ValueError("keep starts beyond decoded source audio")
+        # Allow at most the 50 ms duration tolerance at the final end only.
+        if end > len(audio):
+            if index != len(rows) - 1 or end - len(audio) > 800:
+                raise ValueError("missing source audio at keep end")
+            end = len(audio)
+        for side, i in (("start", start), ("end", end)):
             t = row["source_" + side]
-            i = round(t * 16000)
-            level = db(audio[i:i+320] if side == "start" else audio[max(0, i-320):i])
-            result.append(dict(edge=side, source_time=round(t, 3), level_db=round(level, 1),
+            level = db(audio[start:min(start+320, end)] if side == "start" else audio[max(start, end-320):end])
+            result.append(dict(edge=side, source_time=round(t, 3), measured_time=i / 16000,
+                               clamped=i != round(t * 16000), level_db=round(level, 1),
                                below_speech_db=round(speech - level, 1), quiet=speech - level >= 30))
     return dict(speech_level_db=round(speech, 1), edges=result,
-                review_required=any(not e["quiet"] for e in result))
+                review_required=any(e["clamped"] or not e["quiet"] for e in result))
 
 
 def grabs(out, folder, rows):
@@ -67,10 +78,13 @@ def main():
     out = Path(edl["output"])
     report, folder = out.with_suffix(".verify.json"), out.with_suffix(".frames")
     fresh(report, folder)
-    m = json.loads(out.with_suffix(".map.json").read_text(encoding="utf-8"))
+    saved = json.loads(out.with_suffix(".map.json").read_text(encoding="utf-8"))
+    fps, _, duration = probe(edl["source"]["path"])
+    m = edit_map(edl, fps, duration)
+    for key, value in m.items():
+        if saved.get(key) != value:
+            raise ValueError(f"stale or mismatched map ({key}): render the current EDL to a fresh output")
     rows, exp = m["time_map"], m["expected_duration"]
-    if not rows or not math.isfinite(exp) or exp <= 0 or m["source"] != edl["source"] or m["output"] != str(out):
-        raise ValueError("invalid or mismatched map")
     p = run("ffmpeg", "-v", "error", "-xerror", "-i", out, "-f", "null", "-")
     checks = {"full_decode": {"pass": not p.returncode and not p.stderr.strip(), "errors": p.stderr.strip()},
               "durations": durations(out, exp)}
@@ -97,6 +111,8 @@ def main():
         json.dump(dict(output=str(out), checks=checks, not_verified=pending), f, indent=2)
     print(report, "LUFS", lufs if lufs is not None else "unavailable")
     for e in checks["edge_levels"]["edges"]:
+        if e["clamped"]:
+            print("Review final edge", e["source_time"], "s measured at audio end", e["measured_time"], "s")
         if not e["quiet"]:
             print("Review loud edge", e["edge"], e["source_time"], "s")
     failed = [k for k, v in checks.items() if v.get("pass") is False]
