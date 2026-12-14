@@ -1,6 +1,6 @@
 # Contributing an agent
 
-Open a pull request against `main` with one definition under `agents/<area>/<agent>/`. Contributors can submit from a fork. Choose the primary area for the folder. Tags can include both the primary area and related topics to help people find the agent. Use lowercase names with hyphens between words, as in `agents/video/caption-reviewer/`.
+Open a pull request against `main` in [eandualem/agent-interface-catalog](https://github.com/eandualem/agent-interface-catalog) with one definition under `agents/<area>/<agent>/`. Contributors can submit from a fork. Choose the primary area for the folder. Tags can include both the primary area and related topics to help people find the agent. Use lowercase names with hyphens between words, as in `agents/video/caption-reviewer/`.
 
 ## Package layout
 
