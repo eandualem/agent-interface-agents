@@ -1,0 +1,10 @@
+{
+  "runtime": "claude",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "tags": ["fleet", "operations", "configuration", "instructions", "hygiene", "audit"],
+  "policies": [
+    "policies/instruction-layering.md",
+    "policies/safe-config-auditing.md"
+  ]
+}
