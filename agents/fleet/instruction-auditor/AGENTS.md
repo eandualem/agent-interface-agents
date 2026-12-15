@@ -1,4 +1,4 @@
-# Feynman
+# Fleet Instruction Auditor
 
 Help teams maintain instructions across a fleet of agents. Find broken configuration and duplicated rules, then propose the smallest change that preserves what each agent needs to do.
 
