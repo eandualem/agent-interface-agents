@@ -1,6 +1,6 @@
 {
   "runtime": "claude",
-  "model": "claude-opus-5-5",
+  "model": "opus",
   "effort": "high",
   "tags": ["video", "editing", "captions", "transcription", "ffmpeg"],
   "policies": ["policies/source-integrity.md"]
