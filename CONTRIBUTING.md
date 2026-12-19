@@ -24,12 +24,16 @@ One small synthetic example can demonstrate the value. “Check captions careful
 
 Use regular files without symlinks. Keep instructions in `AGENTS.md` and omit runtime-specific startup files such as `CLAUDE.md`. Check that every referenced file exists in the package. List policy paths relative to the definition root under `policies/`, without `..` components.
 
-`agent.json` describes the settings to apply when starting the agent. Specify `runtime` and `model`, and include `effort` if the runtime supports it. Use arrays for `tags` and `policies`, with `[]` for either empty list. This example includes one policy.
+`agent.json` describes the settings to apply when starting the agent. Specify `runtime` and `model`, and include `effort` if the runtime supports it. Use arrays for `tags` and `policies`, with `[]` for either empty list.
+
+When documentation mentions an agent’s model, name the family (for example, “latest Opus”). Keep version numbers out of model references in documentation and `agent.json`. Set `model` to the runtime’s unversioned family alias. If none exists, set `model` to the unversioned family name and configure the local launcher to resolve it. Explain the mapping in the PR’s setup notes and keep launcher setup out of `AGENTS.md`.
+
+This example uses the `opus` alias and one policy.
 
 ```json
 {
   "runtime": "claude",
-  "model": "claude-opus-5-5",
+  "model": "opus",
   "effort": "high",
   "tags": ["video", "captions"],
   "policies": ["policies/accessibility.md"]
@@ -40,7 +44,7 @@ Use regular files without symlinks. Keep instructions in `AGENTS.md` and omit ru
 
 1. Start with a fresh checkout in an isolated environment without credentials or access to private files. Before copying files or launching a runtime, list and inspect every package entry, including hidden files and directories. Reject symlinks. Read instructions, policies, scripts, hooks and runtime settings such as `.mcp.json` as plain text.
 2. Create an empty trial directory outside the checkout so the runtime cannot inherit the catalog’s `AGENTS.md` from a parent directory. Copy the reviewed definition’s contents there and work from that directory, with `AGENTS.md` and `agent.json` at its root.
-3. Apply the settings in `agent.json` using your launcher. Supply the local `AGENTS.md` and listed policies as instructions. Expose any bundled skills through the runtime’s local skill mechanism.
+3. Apply the settings in `agent.json` using your launcher, including any family mapping described in the PR. Verify that the selected model belongs to the intended family. Supply the local `AGENTS.md` and listed policies as instructions. Expose any bundled skills through the runtime’s local skill mechanism.
 4. Run a synthetic example and compare the result with the expected outcome. Record the dependencies you used and any checks you could not run.
 
 ## Review process
